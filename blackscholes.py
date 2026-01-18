@@ -1,7 +1,6 @@
 import streamlit as st
 import numpy as np
 import math
-import pandas as pd
 import scipy.stats as stats
 import matplotlib.pyplot as plt
 
@@ -9,9 +8,9 @@ from numpy.polynomial import polynomial
 from scipy.stats import norm
 
 st.set_page_config(
-    page_title="Black-Scholes pricing options",
-    page_icon=":chart_with_upwards_trend:",
-    layout="wide",
+    page_title = "Black-Scholes pricing options",
+    page_icon = ":chart_with_upwards_trend:",
+    layout = "wide",
 )
 st.title("Black-Scholes pricing options")
 
@@ -101,13 +100,12 @@ In the sidebar, we therefore introduce the dividend returns $d$ as a fraction of
 
 # American options
 
-def american_option_mc(S0, K, T, r, sigma, q, M = 50, N = 100000, option_type = 'put', seed = 42):
+def american_option_mc(S0, K, T, r, sigma, q, M = 50, N = 100000, option_type = 'put', seed = 1710):
     """
     Longstaff-Schwartz Monte Carlo pricer for American options.
     Returns: price, optimal exercise times per path, and simulated stock paths.
     """
-
-    np.random.seed(seed)
+    # np.random.seed(seed)
     dt = T / M
     discount = np.exp(-r * dt)
 
@@ -117,17 +115,15 @@ def american_option_mc(S0, K, T, r, sigma, q, M = 50, N = 100000, option_type = 
 
     for t in range(1, M + 1):
         Z = np.random.randn(N)
-        S[:, t] = S[:, t-1] * np.exp(
-            (r - q - 0.5 * sigma**2) * dt + sigma * np.sqrt(dt) * Z
-        )
+        S[:, t] = S[:, t - 1] * np.exp((r - q - 0.5 * sigma**2) * dt + sigma * np.sqrt(dt) * Z)
 
-    # --- Step 2: intrinsic payoff ---
+    # step 2) calculate payoff for PUT/CALL
     if option_type == 'put':
         payoff = np.maximum(K - S, 0)
     else:
         payoff = np.maximum(S - K, 0)
 
-    # --- Step 3: backward induction ---
+    # step 3) backwards induction
     V = payoff[:, -1].copy()
     exercise_times = np.full(N, T)
 
@@ -138,28 +134,24 @@ def american_option_mc(S0, K, T, r, sigma, q, M = 50, N = 100000, option_type = 
             X = S[itm, t]
             Y = V[itm] * discount
 
-            # Quadratic regression for continuation value
+            # quadratic regression for continuation value
             coeffs = np.polyfit(X, Y, 2)
             cont_value = np.polyval(coeffs, X)
 
-            # Exercise decision
+            # exercise decision
             exercise = payoff[itm, t] > cont_value
 
-            # Update value function
+            # update value function
             V[itm] = np.where(exercise,
                               payoff[itm, t],
                               V[itm] * discount)
 
-            # Store first exercise time
-            exercise_times[itm] = np.where(
-                exercise & (exercise_times[itm] == T),
-                t * dt,
-                exercise_times[itm]
-            )
+            # store first exercise time
+            exercise_times[itm] = np.where(exercise & (exercise_times[itm] == T), t * dt, exercise_times[itm])
 
         V[~itm] *= discount
 
-    # --- Step 4: price ---
+    # step 4) price
     price = np.mean(V) * discount
 
     return price, exercise_times, S
